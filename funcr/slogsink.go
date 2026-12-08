@@ -86,7 +86,7 @@ func attrToKVs(attr slog.Attr, kvList []any, maxDepth int) []any {
 		} else {
 			kvList = append(kvList, attr.Key, PseudoStruct(grpKVs))
 		}
-	} else if attr.Key != "" {
+	} else if attr.Key != "" || !attrVal.Equal(slog.Value{}) {
 		kvList = append(kvList, attr.Key, attrVal.Any())
 	}
 
