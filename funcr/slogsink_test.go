@@ -52,6 +52,18 @@ func TestSlogSink(t *testing.T) {
 		args:      makeKV("int", 2),
 		expect:    `{"logger":"","level":0,"msg":"msg","attrInt":1,"attrStr":"ABC","attrBool":true,"int":2}`,
 	}, {
+		name:   "empty key in a record",
+		args:   []any{slog.String("", "value"), slog.Attr{}},
+		expect: `{"logger":"","level":0,"msg":"msg","":"value"}`,
+	}, {
+		name:      "empty key in bound attributes",
+		withAttrs: []any{slog.Int("", 0), slog.Attr{}},
+		expect:    `{"logger":"","level":0,"msg":"msg","":0}`,
+	}, {
+		name:   "empty key in a named group",
+		args:   []any{slog.Group("group", slog.String("", ""))},
+		expect: `{"logger":"","level":0,"msg":"msg","group":{"":""}}`,
+	}, {
 		name:      "with group",
 		withGroup: "groupname",
 		args:      makeKV("int", 1, "str", "ABC", "bool", true),
