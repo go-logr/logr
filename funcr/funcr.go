@@ -45,6 +45,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-logr/logr"
 )
@@ -405,7 +406,7 @@ func (f Formatter) flatten(buf *bytes.Buffer, kvList []any, escapeKeys bool) []a
 
 func (f Formatter) quoted(str string, escape bool) string {
 	if escape {
-		return prettyString(str)
+		return f.prettyString(str)
 	}
 	// this is faster
 	return `"` + str + `"`
@@ -470,7 +471,7 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 	case bool:
 		return strconv.FormatBool(v)
 	case string:
-		return prettyString(v)
+		return f.prettyString(v)
 	case int:
 		return strconv.FormatInt(int64(v), 10)
 	case int8:
@@ -513,7 +514,7 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 			}
 			k, _ := v[i].(string) // sanitize() above means no need to check success
 			// arbitrary keys might need escaping
-			buf.WriteString(prettyString(k))
+			buf.WriteString(f.prettyString(k))
 			buf.WriteByte(f.colon())
 			buf.WriteString(f.prettyWithFlags(v[i+1], 0, depth+1, ptrDepth+1, ptrMap))
 		}
@@ -533,7 +534,7 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 	case reflect.Bool:
 		return strconv.FormatBool(v.Bool())
 	case reflect.String:
-		return prettyString(v.String())
+		return f.prettyString(v.String())
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return strconv.FormatInt(int64(v.Int()), 10)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
@@ -652,7 +653,7 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 				} else {
 					keystr = string(txt)
 				}
-				keystr = prettyString(keystr)
+				keystr = f.prettyString(keystr)
 			} else {
 				// prettyWithFlags will produce already-escaped values
 				// key depth is unrelated to overall depth
@@ -660,7 +661,7 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 				if t.Key().Kind() != reflect.String {
 					// JSON only does string keys.  Unlike Go's standard JSON, we'll
 					// convert just about anything to a string.
-					keystr = prettyString(keystr)
+					keystr = f.prettyString(keystr)
 				}
 			}
 			buf.WriteString(keystr)
@@ -697,9 +698,26 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 	return fmt.Sprintf(`"<unhandled-%s>"`, t.Kind().String())
 }
 
-func prettyString(s string) string {
+func (f *Formatter) prettyString(s string) string {
 	// Avoid escaping (which does allocations) if we can.
-	if needsEscape(s) {
+	escape := false
+	for _, r := range s {
+		switch r {
+		case '"', '\\', '\b', '\f', '\n', '\r', '\t':
+			// Both formats support these escapes. Keep checking the rest of s.
+			escape = true
+		default:
+			if !strconv.IsPrint(r) || (r == utf8.RuneError && f.outputFormat == outputJSON) {
+				if f.outputFormat == outputJSON {
+					// Go escapes like \x1b, \a and \v aren't valid JSON.
+					b, _ := json.Marshal(s) // Marshaling a string cannot fail.
+					return string(b)
+				}
+				return strconv.Quote(s)
+			}
+		}
+	}
+	if escape {
 		return strconv.Quote(s)
 	}
 	b := bytes.NewBuffer(make([]byte, 0, 1024))
@@ -707,17 +725,6 @@ func prettyString(s string) string {
 	b.WriteString(s)
 	b.WriteByte('"')
 	return b.String()
-}
-
-// needsEscape determines whether the input string needs to be escaped or not,
-// without doing any allocations.
-func needsEscape(s string) bool {
-	for _, r := range s {
-		if !strconv.IsPrint(r) || r == '\\' || r == '"' {
-			return true
-		}
-	}
-	return false
 }
 
 func isEmpty(v reflect.Value) bool {

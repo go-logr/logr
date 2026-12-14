@@ -23,6 +23,7 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/go-logr/logr"
 )
@@ -296,6 +297,29 @@ func line() string {
 		s = fmt.Sprintf("%d", line)
 	}
 	return s
+}
+
+func TestNewJSONStringEscapes(t *testing.T) {
+	for _, input := range []string{"\x00", "\a\v", "\x1b[31m", "\x7f", "a\xffb", "quote\"\n", "line\n\x1b", "plain"} {
+		var record string
+		logger := NewJSON(func(s string) { record = s }, Options{})
+		logger.WithValues("saved", input).Info(input, "key"+input, substr(input))
+
+		if !utf8.ValidString(record) {
+			t.Errorf("input %q: invalid UTF-8 in %q", input, record)
+		}
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(record), &fields); err != nil {
+			t.Errorf("input %q: decoding %q: %v", input, record, err)
+			continue
+		}
+		want := string([]rune(input)) // Replace invalid UTF-8 with the replacement character.
+		for _, key := range []string{"msg", "saved", "key" + want} {
+			if got := fields[key]; got != want {
+				t.Errorf("input %q: field %q = %q, want %q", input, key, got, want)
+			}
+		}
+	}
 }
 
 func TestPretty(t *testing.T) {
@@ -998,6 +1022,11 @@ func TestRender(t *testing.T) {
 		args:       makeKV("bool\n", true), // escaped
 		expectKV:   `""1""=1 "\tstr"="ABC" "bool\n"=true`,
 		expectJSON: `{""1"":1,"\tstr":"ABC","bool\n":true}`,
+	}, {
+		name:       "control characters",
+		args:       makeKV("key\x00", "value\x1b"),
+		expectKV:   `"key\x00"="value\x1b"`,
+		expectJSON: `{"key\u0000":"value\u001b"}`,
 	}, {
 		name:       "missing value",
 		builtins:   makeKV("builtin"),
