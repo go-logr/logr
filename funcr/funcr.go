@@ -328,6 +328,15 @@ func (f Formatter) render(builtins, args []any) string {
 // args are both empty, this will return an empty string, even if the name was
 // specified.
 func (f Formatter) renderGroup(name string, values string, args string) string {
+	if name == "" {
+		if values == "" {
+			return args
+		}
+		if args == "" {
+			return values
+		}
+	}
+
 	buf := bytes.NewBuffer(make([]byte, 0, 1024))
 
 	needClosingBrace := false
