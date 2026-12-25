@@ -39,6 +39,7 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"math"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -425,6 +426,16 @@ func (f Formatter) colon() byte {
 	return '='
 }
 
+// prettyFloat renders a float. JSON has no literal for NaN or an infinity,
+// so in JSON output those are quoted, as complex values are.
+func (f Formatter) prettyFloat(v float64, bitSize int) string {
+	s := strconv.FormatFloat(v, 'f', -1, bitSize)
+	if f.outputFormat == outputJSON && (math.IsNaN(v) || math.IsInf(v, 0)) {
+		return `"` + s + `"`
+	}
+	return s
+}
+
 func (f Formatter) pretty(value any) string {
 	return f.prettyWithFlags(value, 0, 0, 0, nil)
 }
@@ -494,9 +505,9 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 	case uintptr:
 		return strconv.FormatUint(uint64(v), 10)
 	case float32:
-		return strconv.FormatFloat(float64(v), 'f', -1, 32)
+		return f.prettyFloat(float64(v), 32)
 	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
+		return f.prettyFloat(v, 64)
 	case complex64:
 		return `"` + strconv.FormatComplex(complex128(v), 'f', -1, 64) + `"`
 	case complex128:
@@ -539,9 +550,9 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 		return strconv.FormatUint(uint64(v.Uint()), 10)
 	case reflect.Float32:
-		return strconv.FormatFloat(float64(v.Float()), 'f', -1, 32)
+		return f.prettyFloat(v.Float(), 32)
 	case reflect.Float64:
-		return strconv.FormatFloat(v.Float(), 'f', -1, 64)
+		return f.prettyFloat(v.Float(), 64)
 	case reflect.Complex64:
 		return `"` + strconv.FormatComplex(complex128(v.Complex()), 'f', -1, 64) + `"`
 	case reflect.Complex128:
