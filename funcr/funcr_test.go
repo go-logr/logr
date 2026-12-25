@@ -19,6 +19,7 @@ package funcr
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -380,6 +381,28 @@ func TestPretty(t *testing.T) {
 	}, {
 		line: line(),
 		val:  float64(93.76),
+	}, {
+		line: line(),
+		val:  math.NaN(),
+		exp:  `"NaN"`,
+	}, {
+		line: line(),
+		val:  math.Inf(1),
+		exp:  `"+Inf"`,
+	}, {
+		line: line(),
+		val:  float32(math.Inf(-1)),
+		exp:  `"-Inf"`,
+	}, {
+		line: line(),
+		val:  []float64{1, math.NaN()},
+		exp:  `[1,"NaN"]`,
+	}, {
+		line: line(),
+		val: struct {
+			F float32
+		}{F: float32(math.Inf(1))},
+		exp: `{"F":"+Inf"}`,
 	}, {
 		line: line(),
 		val:  complex64(93i),
