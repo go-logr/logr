@@ -59,6 +59,27 @@ func TestToSlogHandler(t *testing.T) {
 	})
 }
 
+func TestToSlogHandlerPreservesName(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		convert func(Logger) *slog.Logger
+	}{
+		{"handler", func(l Logger) *slog.Logger { return slog.New(ToSlogHandler(l)) }},
+		{"context", func(l Logger) *slog.Logger { return FromContextAsSlogLogger(NewContext(context.Background(), l)) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			base := FromSlogHandler(slog.NewJSONHandler(&buf, debugWithoutTime))
+			named := base.WithName("review").WithName("rank").WithValues("run", 17)
+			tc.convert(named).WithGroup("group").Warn("message", "key", "value")
+			want := `{"level":"WARN","msg":"message","run":17,"logger":"review/rank","group":{"key":"value"}}`
+			if got := strings.TrimSpace(buf.String()); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
 type testLogValuer func() slog.Value
 
 func (v testLogValuer) LogValue() slog.Value { return v() }
