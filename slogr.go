@@ -57,6 +57,9 @@ func FromSlogHandler(handler slog.Handler) Logger {
 //	slog.New(ToSlogHandler(logger.V(4))).Info(...) -> logger.GetSink().Info(level=4, ...)
 func ToSlogHandler(logger Logger) slog.Handler {
 	if sink, ok := logger.GetSink().(*slogSink); ok && logger.GetV() == 0 {
+		if sink.name != "" {
+			return sink.handler.WithAttrs([]slog.Attr{slog.String(nameKey, sink.name)})
+		}
 		return sink.handler
 	}
 
