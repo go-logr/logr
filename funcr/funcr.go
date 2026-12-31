@@ -582,7 +582,9 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 			if omitempty && isEmpty(v.Field(i)) {
 				continue
 			}
-			if fld.Anonymous && fld.Type.Kind() == reflect.Struct && name == "" {
+			// At the depth limit the embedded struct renders as a single
+			// marker, which needs a field name like any other value.
+			if fld.Anonymous && fld.Type.Kind() == reflect.Struct && name == "" && depth < f.opts.MaxLogDepth {
 				fields := f.prettyWithFlags(v.Field(i).Interface(), flags|flagRawStruct, depth+1, ptrDepth+1, ptrMap)
 				if fields != "" {
 					if printComma {

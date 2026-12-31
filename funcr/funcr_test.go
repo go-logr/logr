@@ -912,6 +912,19 @@ func TestPretty(t *testing.T) {
 	}
 }
 
+func TestPrettyEmbeddedStructAtMaxDepth(t *testing.T) {
+	value := []Tembedstruct{{}}
+	opts := Options{MaxLogDepth: 1}
+	wantJSON := `[{"Tinnerstruct":"<max-log-depth-exceeded>","Outer":"<max-log-depth-exceeded>"}]`
+	if got := NewFormatterJSON(opts).pretty(value); got != wantJSON {
+		t.Errorf("got %s, want %s", got, wantJSON)
+	}
+	wantKV := `[{"Tinnerstruct"="<max-log-depth-exceeded>" "Outer"="<max-log-depth-exceeded>"}]`
+	if got := NewFormatter(opts).pretty(value); got != wantKV {
+		t.Errorf("got %s, want %s", got, wantKV)
+	}
+}
+
 func TestPrettyEmptyEmbeddedStruct(t *testing.T) {
 	type Empty struct {
 		Hidden string `json:",omitempty"`
